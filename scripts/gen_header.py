@@ -38,6 +38,29 @@ def text_path(name, wght, s, x, y, size, tracking=0.0):
             cx += tracking * size
     return pen.getCommands(), cx
 
+def text_bounds(name, wght, s, size, tracking=0.0):
+    """Ink bbox (xmin, ymin, xmax, ymax) in px for text drawn at origin, y down."""
+    from fontTools.pens.boundsPen import BoundsPen
+    f = font(name, wght)
+    gs = f.getGlyphSet()
+    cmap = f.getBestCmap()
+    scale = size / f["head"].unitsPerEm
+    pen = BoundsPen(gs)
+    cx = 0.0
+    for i, ch in enumerate(s):
+        g = cmap[ord(ch)]
+        gs[g].draw(TransformPen(pen, (scale, 0, 0, -scale, cx, 0)))
+        cx += gs[g].width * scale + (tracking * size if i < len(s) - 1 else 0)
+    return pen.bounds
+
+def cap_height(name, wght, size):
+    f = font(name, wght)
+    return f["OS/2"].sCapHeight * size / f["head"].unitsPerEm
+
+def x_height(name, wght, size):
+    f = font(name, wght)
+    return f["OS/2"].sxHeight * size / f["head"].unitsPerEm
+
 def fmt(d):
     # trim float noise
     import re
@@ -98,32 +121,58 @@ def build(name, t):
     pad = 28
     # Wordmark: "oxi" + "gram", Space Grotesk 700, tracking -0.05em
     size = 132
-    base_y = 240
-    mark_size = 168
-    mark_x = pad + 56
-    mark_y = base_y - 140
-    word_x = mark_x + mark_size + 40
+    tag_size = 26
+    tag_gap = 52            # wordmark baseline -> tagline baseline
+    inset = 56              # horizontal inset inside the card
+    edge = 44               # card edge -> top/bottom text rows
+    card_top, card_bot = pad, H - pad
+    tag = "The Pyrogram API you know, rebuilt in Rust."
+
+    # Top row: eyebrow (left) and url (right), cap tops `edge` below the card top.
+    eyebrow = "PYRO \u2192 OXI  \u00b7  TELEGRAM MTPROTO  \u00b7  RUST CORE"
+    eye_size = 14
+    eye_base = card_top + edge + cap_height("JetBrainsMono", 500, eye_size)
+
+    # Main group: the text block runs from the top of the wordmark ink (the i dot)
+    # to the tagline baseline. The mark is as tall as that block and centred on it.
+    wb = text_bounds("SpaceGrotesk", 700, "oxigram", size, -0.05)
+    block_h = -wb[1] + tag_gap
+    mark_size = block_h / 0.96          # hexagon + stroke ink spans y 2..98 of the 100 box
+    # Centre the group between the top row and the card bottom.
+    region_top = eye_base + 24
+    region_bot = card_bot - edge
+    block_top = (region_top + region_bot) / 2 - block_h / 2
+    base_y = block_top - wb[1]
+    tag_base = base_y + tag_gap
+    mark_x = pad + inset - mark_size * 0.08   # hexagon ink (with stroke) spans x 8..92
+    mark_y = block_top - mark_size * 0.02
+    word_x = mark_x + mark_size * 0.92 + 36 - wb[0]
     d_oxi, w_oxi = text_path("SpaceGrotesk", 700, "oxi", word_x, base_y, size, -0.05)
     d_gram, w_gram = text_path("SpaceGrotesk", 700, "gram", word_x + w_oxi - 0.05 * size, base_y, size, -0.05)
-    tag = "The Pyrogram API you know, rebuilt in Rust."
-    d_tag, _ = text_path("SpaceGrotesk", 400, tag, word_x + 4, base_y + 52, 26, 0)
-    eyebrow = "PYRO \u2192 OXI  \u00b7  TELEGRAM MTPROTO  \u00b7  RUST CORE"
-    eyebrow = eyebrow.replace("\u2192", "->") if font("JetBrainsMono", 500).getBestCmap().get(0x2192) is None else eyebrow
-    d_eye, _ = text_path("JetBrainsMono", 500, eyebrow, pad + 56, pad + 56, 14, 0.08)
-    # bottom-right install chip
+    tb = text_bounds("SpaceGrotesk", 400, tag, tag_size)
+    d_tag, _ = text_path("SpaceGrotesk", 400, tag, word_x + wb[0] - tb[0], tag_base, tag_size, 0)
+
+    eb = text_bounds("JetBrainsMono", 500, eyebrow, eye_size, 0.08)
+    d_eye, _ = text_path("JetBrainsMono", 500, eyebrow, pad + inset - eb[0], eye_base, eye_size, 0.08)
+    ub = text_bounds("JetBrainsMono", 500, "oxigram.dev", eye_size, 0.04)
+    d_url, _ = text_path("JetBrainsMono", 500, "oxigram.dev", W - pad - inset - ub[2], eye_base, eye_size, 0.04)
+
+    # Install chip: right edge on the url's right edge, its text baseline on the tagline's.
     chip_txt = "$ pip install oxigram"
     chip_size = 17
-    d_chip, w_chip = text_path("JetBrainsMono", 500, chip_txt, 0, 0, chip_size, 0)
-    chip_w = w_chip + 48
+    cb = text_bounds("JetBrainsMono", 500, chip_txt, chip_size)
+    chip_padx = 22
+    chip_w = (cb[2] - cb[0]) + 2 * chip_padx
+    chip_x = W - pad - inset - chip_w
+    xh = x_height("JetBrainsMono", 500, chip_size)
+    ch = cap_height("JetBrainsMono", 500, chip_size)
     chip_h = 46
-    chip_x = W - pad - 56 - chip_w
-    chip_y = H - pad - 48 - chip_h
-    d_chip, _ = text_path("JetBrainsMono", 500, chip_txt, chip_x + 24, chip_y + 29, chip_size, 0)
-    d_dollar, w_dollar = text_path("JetBrainsMono", 500, "$", chip_x + 24, chip_y + 29, chip_size, 0)
-    d_url, w_url = text_path("JetBrainsMono", 500, "oxigram.dev", 0, 0, 14, 0.04)
-    d_url, _ = text_path("JetBrainsMono", 500, "oxigram.dev", W - pad - 56 - w_url, pad + 56, 14, 0.04)
+    chip_y = tag_base - ch / 2 - chip_h / 2
+    chip_base = tag_base
+    tx = chip_x + chip_padx - cb[0]
+    d_chip, _ = text_path("JetBrainsMono", 500, chip_txt, tx, chip_base, chip_size, 0)
+    d_dollar, _ = text_path("JetBrainsMono", 500, "$", tx, chip_base, chip_size, 0)
 
-    # trail: dashed arc from mark leading up-right across the card, behind wordmark
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t d">
   <title id="t">oxigram</title>
   <desc id="d">The Pyrogram API you know, rebuilt in Rust. pip install oxigram</desc>
