@@ -6,7 +6,7 @@
   </picture>
 </a>
 
-oxigram is a Pyrogram-compatible Telegram client for Python. The MTProto layer
+oxigram is a Pyrogram-compatible Telegram client library for Python. The MTProto layer
 (authorization, encryption, serialization, the update stream) is
 [grammers](https://codeberg.org/Lonami/grammers), compiled into a native Rust
 extension. The Pyrogram API on top of it is Python, so bots written for
