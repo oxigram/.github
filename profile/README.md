@@ -32,10 +32,8 @@ app.run()
 
 ### Repositories
 
-| | |
-|---|---|
-| [**oxigram**](https://github.com/oxigram/oxigram) | The client: Rust core, Python API, and the `pyrogram` / `hydrogram` drop-in packages |
-| [**website**](https://github.com/oxigram/website) | Landing page and documentation at [oxigram.dev](https://oxigram.dev) |
+- [**oxigram**](https://github.com/oxigram/oxigram): the client, with its Rust core, Python API, and the `pyrogram` / `hydrogram` drop-in packages
+- [**website**](https://github.com/oxigram/website): landing page and documentation at [oxigram.dev](https://oxigram.dev)
 
 ### Start here
 
